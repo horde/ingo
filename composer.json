@@ -26,7 +26,7 @@
         "procmail",
         "sieve"
     ],
-    "time": "2026-07-18",
+    "time": "2026-11-30",
     "repositories": [],
     "require": {
         "horde/horde-installer-plugin": "dev-FRAMEWORK_6_0 || ^3 || ^2",
@@ -47,10 +47,7 @@
         "horde/view": "^3 || dev-FRAMEWORK_6_0",
         "ext-gettext": "*"
     },
-    "require-dev": {
-        "phpunit/phpunit": "^13",
-        "horde/listheaders": "^2.0@dev"
-    },
+    "require-dev": {},
     "suggest": {
         "horde/listheaders": "^2 || dev-FRAMEWORK_6_0",
         "horde/mongo": "^2 || dev-FRAMEWORK_6_0",
@@ -66,7 +63,8 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Horde\\Ingo\\Test\\": "test/"
+            "Horde\\Ingo\\Test\\": "test/",
+            "Horde\\Ingo\\Test\\Fixtures\\": "test/fixtures/"
         }
     },
     "bin": [
@@ -79,11 +77,5 @@
         "allow-plugins": {
             "horde/horde-installer-plugin": true
         }
-    },
-    "extra": {
-        "branch-alias": {
-            "dev-FRAMEWORK_6_0": "4.x-dev"
-        }
-    },
-    "minimum-stability": "dev"
+    }
 }
