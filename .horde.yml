@@ -37,7 +37,7 @@ license:
   uri: http://www.horde.org/licenses/apache
 dependencies:
   required:
-    php: ^7.4 || ^8
+    php: ^8.2
     composer:
       horde/horde: ^6
       horde/auth: ^3

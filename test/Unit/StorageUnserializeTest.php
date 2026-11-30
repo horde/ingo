@@ -50,7 +50,6 @@ class StorageUnserializeTest extends TestBase
     {
         $rule = new Ingo_Rule_System_Whitelist();
         $ref = new ReflectionProperty(Ingo_Rule_Addresses::class, '_addr');
-        $ref->setAccessible(true);
         $ref->setValue(
             $rule,
             new Horde_Mail_Rfc822_List(['alice@example.com', 'bob@example.com'])
