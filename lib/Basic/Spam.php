@@ -31,7 +31,11 @@ class Ingo_Basic_Spam extends Ingo_Basic_Base
      */
     protected function _init()
     {
-        global $injector, $notification;
+        global $injector, $notification, $prefs;
+
+        if ($prefs->isLocked('spam')) {
+            Ingo_Basic_Filters::url()->redirect();
+        }
 
         $this->_assertCategory('Ingo_Rule_System_Spam', _("Spam filtering"));
 

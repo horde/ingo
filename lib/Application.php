@@ -182,7 +182,8 @@ class Ingo_Application extends Horde_Registry_Application
             );
         }
 
-        if (in_array('Ingo_Rule_System_Spam', $s_categories)) {
+        if (!$prefs->isLocked('spam')
+            && in_array('Ingo_Rule_System_Spam', $s_categories)) {
             $menu->add(
                 Ingo_Basic_Spam::url(),
                 _("S_pam"),
