@@ -84,7 +84,8 @@ class Ingo_Storage_Sql extends Ingo_Storage
                     );
 
                     $query = sprintf(
-                        'SELECT list_address FROM %s WHERE list_owner = ? AND list_blacklist = ?',
+                        'SELECT list_address FROM %s WHERE list_owner = ? AND '
+                        . 'list_blacklist = ? ORDER BY list_address',
                         $this->_params['table_lists']
                     );
                     $values = [$user, 1];
@@ -202,7 +203,8 @@ class Ingo_Storage_Sql extends Ingo_Storage
 
                 case 'Ingo_Rule_System_Whitelist':
                     $query = sprintf(
-                        'SELECT list_address FROM %s WHERE list_owner = ? AND list_blacklist = ?',
+                        'SELECT list_address FROM %s WHERE list_owner = ? AND '
+                        . 'list_blacklist = ? ORDER BY list_address',
                         $this->_params['table_lists']
                     );
                     $values = [$user, 0];
@@ -405,36 +407,54 @@ class Ingo_Storage_Sql extends Ingo_Storage
                 switch ($class = get_class($rule)) {
                     case 'Ingo_Rule_System_Blacklist':
                     case 'Ingo_Rule_System_Whitelist':
-                        $query = sprintf(
-                            'DELETE FROM %s WHERE list_owner = ? AND '
-                            . 'list_blacklist = ?',
-                            $this->_params['table_lists']
-                        );
                         $values = [
                             Ingo::getUser(),
                             intval($class === 'Ingo_Rule_System_Blacklist'),
                         ];
 
-                        try {
-                            $this->_params['db']->delete($query, $values);
-                        } catch (Horde_Db_Exception $e) {
-                            $this->_logger->error($e->getMessage(), ['exception' => $e]);
-                            throw new Ingo_Exception($e);
-                        }
-
-                        $query = sprintf(
+                        $select = sprintf(
+                            'SELECT list_address FROM %s WHERE list_owner = ? AND '
+                            . 'list_blacklist = ?',
+                            $this->_params['table_lists']
+                        );
+                        $insert = sprintf(
                             'INSERT INTO %s (list_owner, list_blacklist, '
                             . 'list_address) VALUES (?, ?, ?)',
+                            $this->_params['table_lists']
+                        );
+                        $delete = sprintf(
+                            'DELETE FROM %s WHERE list_owner = ? AND '
+                            . 'list_blacklist = ? AND list_address = ?',
+                            $this->_params['table_lists']
+                        );
+                        $deleteAll = sprintf(
+                            'DELETE FROM %s WHERE list_owner = ? AND '
+                            . 'list_blacklist = ?',
                             $this->_params['table_lists']
                         );
 
                         $this->_params['db']->beginDbTransaction();
                         try {
-                            foreach ($rule->addresses as $address) {
-                                $this->_params['db']->insert(
-                                    $query,
-                                    array_merge($values, [$address])
+                            if (empty($rule->addresses)) {
+                                $this->_params['db']->delete($deleteAll, $values);
+                            } else {
+                                $existing = $this->_params['db']->selectValues(
+                                    $select,
+                                    $values
                                 );
+
+                                foreach (array_diff($rule->addresses, $existing) as $address) {
+                                    $this->_params['db']->insert(
+                                        $insert,
+                                        array_merge($values, [$address])
+                                    );
+                                }
+                                foreach (array_unique(array_diff($existing, $rule->addresses)) as $address) {
+                                    $this->_params['db']->delete(
+                                        $delete,
+                                        array_merge($values, [$address])
+                                    );
+                                }
                             }
                         } catch (Horde_Db_Exception $e) {
                             $this->_logger->error($e->getMessage(), ['exception' => $e]);
