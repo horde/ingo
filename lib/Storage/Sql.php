@@ -412,50 +412,9 @@ class Ingo_Storage_Sql extends Ingo_Storage
                             intval($class === 'Ingo_Rule_System_Blacklist'),
                         ];
 
-                        $select = sprintf(
-                            'SELECT list_address FROM %s WHERE list_owner = ? AND '
-                            . 'list_blacklist = ?',
-                            $this->_params['table_lists']
-                        );
-                        $insert = sprintf(
-                            'INSERT INTO %s (list_owner, list_blacklist, '
-                            . 'list_address) VALUES (?, ?, ?)',
-                            $this->_params['table_lists']
-                        );
-                        $delete = sprintf(
-                            'DELETE FROM %s WHERE list_owner = ? AND '
-                            . 'list_blacklist = ? AND list_address = ?',
-                            $this->_params['table_lists']
-                        );
-                        $deleteAll = sprintf(
-                            'DELETE FROM %s WHERE list_owner = ? AND '
-                            . 'list_blacklist = ?',
-                            $this->_params['table_lists']
-                        );
-
                         $this->_params['db']->beginDbTransaction();
                         try {
-                            if (empty($rule->addresses)) {
-                                $this->_params['db']->delete($deleteAll, $values);
-                            } else {
-                                $existing = $this->_params['db']->selectValues(
-                                    $select,
-                                    $values
-                                );
-
-                                foreach (array_diff($rule->addresses, $existing) as $address) {
-                                    $this->_params['db']->insert(
-                                        $insert,
-                                        array_merge($values, [$address])
-                                    );
-                                }
-                                foreach (array_unique(array_diff($existing, $rule->addresses)) as $address) {
-                                    $this->_params['db']->delete(
-                                        $delete,
-                                        array_merge($values, [$address])
-                                    );
-                                }
-                            }
+                            $this->_storeAddressList($rule->addresses, $values);
                         } catch (Horde_Db_Exception $e) {
                             $this->_logger->error($e->getMessage(), ['exception' => $e]);
                             $this->_params['db']->rollbackDbTransaction();
@@ -576,6 +535,87 @@ class Ingo_Storage_Sql extends Ingo_Storage
                         }
                         break;
                 }
+        }
+    }
+
+    /**
+     * Synchronizes the stored blacklist or whitelist with a rule's address
+     * list, writing only the rows that differ.
+     *
+     * Must be called inside a transaction. The stored rows are locked with
+     * the adapter's locking clause, so a concurrent writer cannot add a row
+     * that the comparison below would miss.
+     *
+     * Addresses are compared byte-wise in PHP, but the DELETE compares under
+     * the collation of the list_address column. On MySQL/MariaDB the default
+     * collation is case- and accent-insensitive, so a single DELETE may remove
+     * rows this method intends to keep (e.g. "alice@example.com" when it
+     * removes "Alice@example.com"). Deleting before inserting and re-reading
+     * the table after deletes lets the inserts restore any such row, which
+     * keeps the result identical on every backend.
+     *
+     * @param string[] $addresses  Addresses the rule should contain.
+     * @param array $values        Bound values for list_owner and
+     *                             list_blacklist, in that order.
+     *
+     * @throws Horde_Db_Exception
+     */
+    protected function _storeAddressList(array $addresses, array $values)
+    {
+        $db = $this->_params['db'];
+        $table = $this->_params['table_lists'];
+
+        if (empty($addresses)) {
+            $db->delete(
+                sprintf(
+                    'DELETE FROM %s WHERE list_owner = ? AND list_blacklist = ?',
+                    $table
+                ),
+                $values
+            );
+            return;
+        }
+
+        $select = sprintf(
+            'SELECT list_address FROM %s WHERE list_owner = ? AND '
+            . 'list_blacklist = ?',
+            $table
+        );
+        $locked = $select;
+        $db->addLock($locked);
+        $existing = $db->selectValues($locked, $values);
+
+        /* Remove addresses that left the list, and collapse rows stored more
+         * than once so the table holds each address exactly once. */
+        $remove = array_diff($existing, $addresses);
+        foreach (array_count_values($existing) as $address => $count) {
+            if ($count > 1) {
+                $remove[] = (string) $address;
+            }
+        }
+
+        if (!empty($remove)) {
+            $delete = sprintf(
+                'DELETE FROM %s WHERE list_owner = ? AND list_blacklist = ? '
+                . 'AND list_address = ?',
+                $table
+            );
+            foreach (array_unique($remove) as $address) {
+                $db->delete($delete, array_merge($values, [$address]));
+            }
+
+            /* Re-read: a case-insensitive collation may have removed rows
+             * that are still on the list. They are re-inserted below. */
+            $existing = $db->selectValues($select, $values);
+        }
+
+        $insert = sprintf(
+            'INSERT INTO %s (list_owner, list_blacklist, list_address) '
+            . 'VALUES (?, ?, ?)',
+            $table
+        );
+        foreach (array_diff($addresses, $existing) as $address) {
+            $db->insert($insert, array_merge($values, [$address]));
         }
     }
 
