@@ -28,7 +28,7 @@ class Ingo_Basic_Filters extends Ingo_Basic_Base
      */
     protected function _init()
     {
-        global $injector, $notification, $page_output, $prefs, $session;
+        global $injector, $notification, $page_output, $prefs;
 
         /* Get the list of filter rules. */
         $ingo_storage = $injector->getInstance('Ingo_Factory_Storage')->create();
@@ -187,7 +187,7 @@ class Ingo_Basic_Filters extends Ingo_Basic_Base
         $display = [];
         $filters = Ingo_Storage_FilterIterator_Match::create(
             $ingo_storage,
-            $session->get('ingo', 'script_categories')
+            Ingo_Session::getCategories()
         );
 
         foreach ($filters as $rule) {
