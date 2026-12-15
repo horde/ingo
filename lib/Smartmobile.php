@@ -68,13 +68,13 @@ class Ingo_Smartmobile
      */
     protected function _initPages()
     {
-        global $injector, $session;
+        global $injector;
 
         $this->view->list = [];
 
         $filters = Ingo_Storage_FilterIterator_Match::create(
             $injector->getInstance('Ingo_Factory_Storage')->create(),
-            $session->get('ingo', 'script_categories')
+            Ingo_Session::getCategories()
         );
 
         foreach ($filters as $val) {

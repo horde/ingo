@@ -24,6 +24,28 @@
 class Ingo_Session
 {
     /**
+     * Preferences that disable corresponding rule categories.
+     *
+     * @var array
+     */
+    protected const LOCKED_PREFS = [
+        'blacklist' => 'Ingo_Rule_System_Blacklist',
+        'forward' => 'Ingo_Rule_System_Forward',
+        'spam' => 'Ingo_Rule_System_Spam',
+        'vacation' => 'Ingo_Rule_System_Vacation',
+        'whitelist' => 'Ingo_Rule_System_Whitelist',
+        'redirect' => 'Ingo_Rule_User_Redirect',
+        'redirectkeep' => 'Ingo_Rule_User_RedirectKeep',
+    ];
+
+    /**
+     * Cached list of locked rule categories.
+     *
+     * @var array|null
+     */
+    protected static $_lockedCategories;
+
+    /**
      * Create an ingo session.
      *
      * Session entries:
@@ -33,6 +55,8 @@ class Ingo_Session
      *             altered.
      *   - personal_share: (string) Personal share signature.
      *   - storage: (array) Used by Ingo_Storage for caching data.
+     *   - script_categories_all: (array) All categories supported by the
+     *                            configured script drivers.
      *   - script_categories: (array) The list of available categories for the
      *                        Ingo_Script driver in use.
      * </pre>
@@ -41,7 +65,7 @@ class Ingo_Session
      */
     public static function create()
     {
-        global $injector, $prefs, $registry, $session;
+        global $injector, $registry, $session;
 
         /* _getBackend() will throw an Exception, so do these first as errors
          * are fatal. */
@@ -49,38 +73,13 @@ class Ingo_Session
             $session->set('ingo', 'backend/' . $key, $val);
         }
 
-        /* Disable categories as specified in preferences */
-        $locked_prefs = [
-            'blacklist' => 'Ingo_Rule_System_Blacklist',
-            'forward' => 'Ingo_Rule_System_Forward',
-            'spam' => 'Ingo_Rule_System_Spam',
-            'vacation' => 'Ingo_Rule_System_Vacation',
-            'whitelist' => 'Ingo_Rule_System_Whitelist',
-            'redirect' => 'Ingo_Rule_User_Redirect',
-            'redirectkeep' => 'Ingo_Rule_User_RedirectKeep',
-        ];
-        $locked = [];
-        foreach ($locked_prefs as $key => $val) {
-            if ($prefs->isLocked($key)) {
-                $locked[] = $val;
-            }
-        }
-
         /* Set the list of categories this driver supports. */
-        $ingo_scripts = $injector->getInstance('Ingo_Factory_Script')
-            ->createAll();
-        $categories = [];
-        foreach ($ingo_scripts as $ingo_script) {
-            $categories = array_merge(
-                $categories,
-                $ingo_script->availableActions(),
-                $ingo_script->availableCategories()
-            );
-        }
+        $categories = self::_getSupportedCategories();
+        $session->set('ingo', 'script_categories_all', $categories);
         $session->set(
             'ingo',
             'script_categories',
-            array_diff($categories, $locked)
+            array_values(array_diff($categories, self::_getLockedCategories()))
         );
 
         /* Create shares if necessary. */
@@ -107,6 +106,98 @@ class Ingo_Session
                 break;
             }
         }
+    }
+
+    /**
+     * Return available categories, applying current preference locks.
+     *
+     * Reapply locks because the session's category list may predate a
+     * configuration change.
+     *
+     * @return array
+     */
+    public static function getCategories()
+    {
+        global $session;
+
+        $categories = $session->get('ingo', 'script_categories_all');
+        if (!is_array($categories)) {
+            $categories = self::_getSupportedCategories();
+            $session->set('ingo', 'script_categories_all', $categories);
+        }
+
+        return array_values(array_diff(
+            $categories,
+            self::_getLockedCategories()
+        ));
+    }
+
+    /**
+     * Return categories supported by the configured script drivers.
+     *
+     * @return array
+     */
+    protected static function _getSupportedCategories()
+    {
+        global $injector;
+
+        $categories = [];
+        foreach ($injector->getInstance('Ingo_Factory_Script')->createAll() as $script) {
+            $categories = array_merge(
+                $categories,
+                $script->availableActions(),
+                $script->availableCategories()
+            );
+        }
+
+        return array_values(array_unique($categories));
+    }
+
+    /**
+     * Return categories disabled by preference locks.
+     *
+     * Read the preference definitions as well as Horde_Prefs because
+     * preferences without a stored value are not represented as locked there.
+     *
+     * @return array
+     */
+    protected static function _getLockedCategories()
+    {
+        global $prefs;
+
+        if (!is_null(self::$_lockedCategories)) {
+            return self::$_lockedCategories;
+        }
+
+        $config = new Horde_Registry_LoadConfig('ingo', 'prefs.php', '_prefs');
+        self::$_lockedCategories = self::_mapLockedCategories(
+            $config->config['_prefs'] ?? []
+        );
+
+        return self::$_lockedCategories;
+    }
+
+    /**
+     * Map configured preference locks to rule categories.
+     *
+     * @param array $prefConfig  The application preference definitions.
+     *
+     * @return array
+     */
+    protected static function _mapLockedCategories(array $prefConfig)
+    {
+        global $prefs;
+
+        $locked = [];
+
+        foreach (self::LOCKED_PREFS as $key => $category) {
+            if ($prefs->isLocked($key)
+                || !empty($prefConfig[$key]['locked'])) {
+                $locked[] = $category;
+            }
+        }
+
+        return $locked;
     }
 
     /**

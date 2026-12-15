@@ -158,9 +158,9 @@ abstract class Ingo_Basic_Base
      */
     protected function _assertCategory($type, $label)
     {
-        global $notification, $session;
+        global $notification;
 
-        if (!in_array($type, $session->get('ingo', 'script_categories'))) {
+        if (!in_array($type, Ingo_Session::getCategories())) {
             $notification->push(
                 sprintf(
                     _("%s is not supported in the current filtering driver."),

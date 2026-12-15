@@ -140,7 +140,7 @@ class ResponsiveController implements RequestHandlerInterface
      */
     private function index(ServerRequestInterface $request): ResponseInterface
     {
-        global $session, $injector;
+        global $injector;
 
         // Load rules from storage
         $storage = $injector->getInstance('Ingo_Factory_Storage')->create();
@@ -148,7 +148,7 @@ class ResponsiveController implements RequestHandlerInterface
         // Get filters matching current script categories
         $filters = Ingo_Storage_FilterIterator_Match::create(
             $storage,
-            $session->get('ingo', 'script_categories')
+            Ingo_Session::getCategories()
         );
 
         // Build rules array for template

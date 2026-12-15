@@ -113,7 +113,7 @@ class Ingo_Application extends Horde_Registry_Application
     {
         global $conf, $injector, $prefs, $registry, $session;
 
-        $s_categories = $session->get('ingo', 'script_categories');
+        $s_categories = Ingo_Session::getCategories();
         $vars = $injector->getInstance('Horde_Variables');
 
         $menu->add(
