@@ -1,4 +1,14 @@
 ---
+4.0.4:
+  api: 4.0.4
+  state:
+    release: stable
+    api: stable
+  date: 2026-12-15
+  license:
+    identifier: Apache-1.0
+    uri: https://spdx.org/licenses/Apache-1.0.html
+  notes: 'fix: Hide "spam" category in ingo if preference is locked'
 4.0.3:
   api: 4.0.3
   state:
