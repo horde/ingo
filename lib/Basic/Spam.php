@@ -35,6 +35,7 @@ class Ingo_Basic_Spam extends Ingo_Basic_Base
 
         if ($prefs->isLocked('spam')) {
             Ingo_Basic_Filters::url()->redirect();
+            return;
         }
 
         $this->_assertCategory('Ingo_Rule_System_Spam', _("Spam filtering"));

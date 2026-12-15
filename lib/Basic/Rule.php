@@ -65,10 +65,12 @@ class Ingo_Basic_Rule extends Ingo_Basic_Base
 
         /* Redirect if no rules are available. */
         // TODO: Ugly! This should rather be injected
-        global $session;
         // Filter Redirect and RedirectKeep actions
         // TODO: This should not be the duty of UI related code but should be delegated
-        $availActions = array_intersect($ingo_script->availableActions(), $session->get('ingo', 'script_categories'));
+        $availActions = array_intersect(
+            $ingo_script->availableActions(),
+            Ingo_Session::getCategories()
+        );
 
         if (empty($availActions)) {
             $notification->push(

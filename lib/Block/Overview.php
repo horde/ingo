@@ -42,12 +42,12 @@ class Ingo_Block_Overview extends Horde_Core_Block
      */
     protected function _content()
     {
-        global $injector, $session;
+        global $injector;
 
         /* Get list of filters */
         $filters = Ingo_Storage_FilterIterator_Match::create(
             $injector->getInstance('Ingo_Factory_Storage')->create(),
-            $session->get('ingo', 'script_categories')
+            Ingo_Session::getCategories()
         );
 
         $html = '<table class="ingoBlockSummary">';
